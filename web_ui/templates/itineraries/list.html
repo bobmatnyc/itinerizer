@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Itineraries - {{ super() }}{% endblock %}
+
+{% block page_title %}Itineraries{% endblock %}
+{% block page_description %}
+    <p class="text-muted">Manage your travel itineraries</p>
+{% endblock %}
+
+{% block content %}
+<section>
+    <header style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>All Itineraries</h2>
+        <div style="display: flex; gap: 1rem;">
+            {% if enable_nlp_parsing %}
+            <a href="{{ url_for('nlp.parse_itinerary') }}" role="button" class="secondary">
+                🪄 Parse from Text
+            </a>
+            {% endif %}
+            <a href="{{ url_for('itineraries.create') }}" role="button">
+                Create New Itinerary
+            </a>
+        </div>
+    </header>
+    
+    {% if itineraries %}
+        <!-- Itinerary list will go here -->
+        <p>Itineraries list coming soon...</p>
+    {% else %}
+        <article style="text-align: center; padding: 3rem;">
+            <p>No itineraries found.</p>
+            <a href="{{ url_for('itineraries.create') }}" role="button">
+                Create Your First Itinerary
+            </a>
+        </article>
+    {% endif %}
+</section>
+{% endblock %}

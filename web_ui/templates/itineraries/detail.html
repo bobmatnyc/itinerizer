@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Itinerary Details - {{ super() }}{% endblock %}
+
+{% block page_title %}Itinerary Details{% endblock %}
+
+{% block content %}
+<section>
+    <p>Itinerary detail view coming soon...</p>
+    <a href="{{ url_for('itineraries.list') }}" role="button" class="outline">
+        Back to List
+    </a>
+</section>
+{% endblock %}

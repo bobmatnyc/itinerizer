@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ theme }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{{ site_description }}">
+    
+    <title>{% block title %}{{ site_name }}{% endblock %}</title>
+    
+    <!-- PicoCSS for elegant, classless styling -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    
+    <!-- Custom CSS overrides -->
+    <style>
+        /* Custom styles for enhanced UI */
+        :root {
+            --spacing: 1rem;
+        }
+        
+        /* Status badges */
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        
+        .badge-draft { background-color: var(--secondary); color: var(--secondary-inverse); }
+        .badge-planned { background-color: var(--primary); color: var(--primary-inverse); }
+        .badge-confirmed { background-color: var(--ins-color); color: white; }
+        .badge-in-progress { background-color: var(--mark-color); color: var(--mark-background-color); }
+        .badge-completed { background-color: var(--ins-color); color: white; }
+        .badge-cancelled { background-color: var(--del-color); color: white; }
+        
+        /* Card styles */
+        .card {
+            padding: var(--spacing);
+            border: 1px solid var(--muted-border-color);
+            border-radius: var(--border-radius);
+            margin-bottom: var(--spacing);
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--spacing);
+        }
+        
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: var(--spacing);
+            padding-top: var(--spacing);
+            border-top: 1px solid var(--muted-border-color);
+        }
+        
+        /* Navigation improvements */
+        nav ul li strong {
+            font-size: 1.25rem;
+        }
+        
+        /* Alert messages */
+        .alert {
+            padding: var(--spacing);
+            border-radius: var(--border-radius);
+            margin-bottom: var(--spacing);
+        }
+        
+        .alert-success { background-color: var(--ins-color); color: white; }
+        .alert-error { background-color: var(--del-color); color: white; }
+        .alert-warning { background-color: var(--mark-color); color: var(--mark-background-color); }
+        .alert-info { background-color: var(--primary); color: var(--primary-inverse); }
+        
+        /* Table improvements */
+        table.compact td, table.compact th {
+            padding: 0.5rem;
+        }
+        
+        /* Form improvements */
+        fieldset {
+            margin-bottom: var(--spacing);
+        }
+        
+        /* Timeline styles */
+        .timeline {
+            position: relative;
+            padding-left: 2rem;
+        }
+        
+        .timeline-item {
+            position: relative;
+            padding-bottom: var(--spacing);
+            border-left: 2px solid var(--muted-border-color);
+            padding-left: var(--spacing);
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -6px;
+            top: 0;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--primary);
+            border: 2px solid var(--background-color);
+        }
+        
+        /* Utility classes */
+        .text-muted { color: var(--muted-color); }
+        .text-small { font-size: 0.875rem; }
+        .mt-2 { margin-top: calc(var(--spacing) * 2); }
+        .mb-2 { margin-bottom: calc(var(--spacing) * 2); }
+        
+        /* Responsive grid helpers */
+        @media (min-width: 768px) {
+            .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing); }
+            .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing); }
+            .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--spacing); }
+        }
+    </style>
+    
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="container-fluid">
+        <ul>
+            <li>
+                <strong>
+                    <a href="{{ url_for('main.index') }}" style="text-decoration: none; color: inherit;">
+                        {{ site_name }}
+                    </a>
+                </strong>
+            </li>
+        </ul>
+        <ul>
+            <li><a href="{{ url_for('main.dashboard') }}">Dashboard</a></li>
+            <li><a href="{{ url_for('itineraries.list') }}">Itineraries</a></li>
+            {% if enable_nlp_parsing %}
+            <li><a href="{{ url_for('nlp.parse_itinerary') }}">AI Parse</a></li>
+            {% endif %}
+            {% if enable_analytics %}
+            <li><a href="{{ url_for('analytics.overview') }}">Analytics</a></li>
+            {% endif %}
+            {% if enable_api_tester %}
+            <li><a href="{{ url_for('api_tester.index') }}">API Tester</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    
+    <!-- Main content -->
+    <main class="container">
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <article class="alert alert-{{ category }}" role="alert">
+                        {{ message }}
+                        <button type="button" aria-label="Close" 
+                                onclick="this.parentElement.remove();"
+                                style="float: right; background: none; border: none; cursor: pointer;">
+                            ×
+                        </button>
+                    </article>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        <!-- Page header -->
+        {% block page_header %}
+        <header>
+            <h1>{% block page_title %}{{ site_name }}{% endblock %}</h1>
+            {% block page_description %}{% endblock %}
+        </header>
+        {% endblock %}
+        
+        <!-- Main content -->
+        {% block content %}{% endblock %}
+    </main>
+    
+    <!-- Footer -->
+    <footer class="container">
+        <hr>
+        <p class="text-muted text-small">
+            <small>
+                {{ site_name }} Web UI • 
+                <a href="{{ api_base_url }}/docs" target="_blank">API Documentation</a> • 
+                Pure Python Edition • 
+                © {{ current_year }}
+            </small>
+        </p>
+    </footer>
+    
+    <!-- Minimal JavaScript for progressive enhancement -->
+    <script>
+        // Theme switcher (optional)
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+        }
+        
+        // Load saved theme
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme) {
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        }
+        
+        // Auto-dismiss alerts after 5 seconds
+        setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(alert => {
+                alert.style.transition = 'opacity 0.5s';
+                alert.style.opacity = '0';
+                setTimeout(() => alert.remove(), 500);
+            });
+        }, 5000);
+    </script>
+    
+    {% block extra_body %}{% endblock %}
+</body>
+</html>

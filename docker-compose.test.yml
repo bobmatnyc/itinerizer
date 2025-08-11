@@ -1,0 +1,255 @@
+# Docker Compose configuration for testing
+version: '3.8'
+
+services:
+  # Main test runner
+  test-runner:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-test-runner
+    environment:
+      - FLASK_ENV=testing
+      - PYTHONPATH=/app
+      - CI=true
+      - COVERAGE_THRESHOLD=80
+    volumes:
+      - .:/app
+      - test-artifacts:/app/test-artifacts
+    networks:
+      - test-network
+    depends_on:
+      - api-server
+    command: |
+      sh -c '
+        echo "Waiting for API server to be ready..."
+        sleep 10
+        make test
+      '
+
+  # API server for testing
+  api-server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-api-test
+    environment:
+      - FLASK_ENV=testing
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+    networks:
+      - test-network
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    command: |
+      sh -c '
+        cd sample-code
+        python travel-api-server.py
+      '
+
+  # Web UI for integration testing
+  web-ui:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-web-test
+    environment:
+      - FLASK_ENV=testing
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+    networks:
+      - test-network
+    ports:
+      - "5000:5000"
+    depends_on:
+      - api-server
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    command: |
+      sh -c '
+        echo "Waiting for API server..."
+        sleep 15
+        cd web_ui
+        python app.py
+      '
+
+  # Unit tests only
+  unit-tests:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-unit-tests
+    environment:
+      - FLASK_ENV=testing
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+      - test-artifacts:/app/test-artifacts
+    networks:
+      - test-network
+    command: make test-unit
+
+  # End-to-end tests
+  e2e-tests:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-e2e-tests
+    environment:
+      - FLASK_ENV=testing
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+      - test-artifacts:/app/test-artifacts
+    networks:
+      - test-network
+    depends_on:
+      - api-server
+      - web-ui
+    command: |
+      sh -c '
+        echo "Waiting for services to be ready..."
+        sleep 20
+        make test-e2e
+      '
+
+  # Performance tests
+  performance-tests:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-performance-tests
+    environment:
+      - FLASK_ENV=testing
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+      - test-artifacts:/app/test-artifacts
+    networks:
+      - test-network
+    depends_on:
+      - api-server
+    command: |
+      sh -c '
+        echo "Waiting for API server..."
+        sleep 15
+        make benchmark
+      '
+
+  # Code quality checks
+  quality-checks:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-quality-checks
+    environment:
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+    networks:
+      - test-network
+    command: |
+      sh -c '
+        make format-check
+        make lint
+        make security
+      '
+
+  # Coverage report generator
+  coverage-report:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-coverage
+    environment:
+      - FLASK_ENV=testing
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+      - test-artifacts:/app/test-artifacts
+    networks:
+      - test-network
+    depends_on:
+      - unit-tests
+      - e2e-tests
+    command: |
+      sh -c '
+        echo "Generating combined coverage report..."
+        make coverage
+        cp -r htmlcov/ /app/test-artifacts/
+        cp coverage.xml /app/test-artifacts/
+      '
+
+  # Test report aggregator
+  test-report:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-test-report
+    environment:
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+      - test-artifacts:/app/test-artifacts
+    networks:
+      - test-network
+    command: |
+      sh -c '
+        echo "Generating test report..."
+        python -c "
+        import json
+        import xml.etree.ElementTree as ET
+        from pathlib import Path
+        import datetime
+        
+        # Generate test summary
+        report = {
+            \"timestamp\": datetime.datetime.now().isoformat(),
+            \"project\": \"Itinerizer\",
+            \"environment\": \"Docker Test\",
+            \"results\": {}
+        }
+        
+        # Check for test result files
+        test_files = list(Path(\".\").glob(\"**/*test-results.xml\"))
+        for test_file in test_files:
+            try:
+                tree = ET.parse(test_file)
+                root = tree.getroot()
+                report[\"results\"][str(test_file)] = {
+                    \"tests\": root.get(\"tests\", \"0\"),
+                    \"failures\": root.get(\"failures\", \"0\"),
+                    \"errors\": root.get(\"errors\", \"0\"),
+                    \"skipped\": root.get(\"skipped\", \"0\")
+                }
+            except Exception as e:
+                print(f\"Error parsing {test_file}: {e}\")
+        
+        with open(\"/app/test-artifacts/test-summary.json\", \"w\") as f:
+            json.dump(report, f, indent=2)
+        
+        print(\"Test report generated at test-artifacts/test-summary.json\")
+        print(json.dumps(report, indent=2))
+        "
+      '
+
+networks:
+  test-network:
+    driver: bridge
+    name: itinerizer-test-network
+
+volumes:
+  test-artifacts:
+    name: itinerizer-test-artifacts

@@ -1,0 +1,60 @@
+# Test Dockerfile for Itinerizer
+FROM python:3.11-slim
+
+LABEL maintainer="Itinerizer Team"
+LABEL description="Itinerizer testing environment"
+LABEL version="1.0"
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONPATH=/app
+ENV FLASK_ENV=testing
+ENV CI=true
+
+# Create application directory
+WORKDIR /app
+
+# Install system dependencies for testing
+RUN apt-get update && apt-get install -y \
+    curl \
+    git \
+    make \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements files
+COPY requirements.txt .
+COPY tests/requirements.txt ./tests/requirements.txt
+COPY web_ui/requirements.txt ./web_ui/requirements.txt
+
+# Install all dependencies including test and development tools
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir -r tests/requirements.txt && \
+    pip install --no-cache-dir -r web_ui/requirements.txt && \
+    pip install --no-cache-dir \
+        black \
+        flake8 \
+        mypy \
+        bandit \
+        safety \
+        isort \
+        pre-commit
+
+# Copy application code
+COPY . .
+
+# Create test directories and set permissions
+RUN mkdir -p test-results htmlcov logs && \
+    chmod +x run_tests.sh Makefile setup-hooks.sh
+
+# Create non-root user for testing
+RUN groupadd -r testuser && useradd -r -g testuser testuser && \
+    chown -R testuser:testuser /app
+
+# Switch to non-root user
+USER testuser
+
+# Default command runs the test suite
+CMD ["make", "test"]

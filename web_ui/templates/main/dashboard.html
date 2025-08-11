@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - {{ super() }}{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+{% block page_description %}
+    <p class="text-muted">Welcome to the Itinerizer Travel Management System</p>
+{% endblock %}
+
+{% block content %}
+    <!-- Metrics Cards -->
+    <section class="mb-2">
+        <h2>Overview</h2>
+        <div class="grid-4">
+            <article class="card">
+                <header>
+                    <strong>{{ metrics.total_itineraries|default(0) }}</strong>
+                </header>
+                <p class="text-muted text-small">Total Itineraries</p>
+            </article>
+            
+            <article class="card">
+                <header>
+                    <strong>{{ metrics.active_itineraries|default(0) }}</strong>
+                </header>
+                <p class="text-muted text-small">Active Trips</p>
+            </article>
+            
+            <article class="card">
+                <header>
+                    <strong>{{ metrics.completed_itineraries|default(0) }}</strong>
+                </header>
+                <p class="text-muted text-small">Completed</p>
+            </article>
+            
+            <article class="card">
+                <header>
+                    <strong>
+                        {% if metrics.currencies %}
+                            {{ metrics.currencies|join(', ') }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </header>
+                <p class="text-muted text-small">Currencies</p>
+            </article>
+        </div>
+    </section>
+    
+    <!-- Recent Itineraries -->
+    <section class="mb-2">
+        <header style="display: flex; justify-content: space-between; align-items: center;">
+            <h2>Recent Itineraries</h2>
+            <a href="{{ url_for('itineraries.create') }}" role="button">
+                Create New Itinerary
+            </a>
+        </header>
+        
+        {% if recent_itineraries %}
+            <div class="grid">
+                {% for itinerary in recent_itineraries %}
+                    <article class="card">
+                        <header class="card-header">
+                            <h4>{{ itinerary.title }}</h4>
+                            <span class="badge badge-{{ itinerary.status|lower|replace('_', '-') }}">
+                                {{ itinerary.status|replace('_', ' ')|title }}
+                            </span>
+                        </header>
+                        
+                        <p>
+                            <small class="text-muted">
+                                {{ itinerary.start_date|format_date }} - {{ itinerary.end_date|format_date }}
+                                <br>
+                                {{ itinerary.start_date|format_duration(itinerary.end_date) }} • 
+                                {{ itinerary.traveler_count }} traveler(s) • 
+                                {{ itinerary.segment_count }} segment(s)
+                            </small>
+                        </p>
+                        
+                        {% if itinerary.total_price %}
+                            <p>
+                                <strong>{{ itinerary.total_price.amount|format_currency(itinerary.total_price.currency) }}</strong>
+                            </p>
+                        {% endif %}
+                        
+                        <footer class="card-footer">
+                            <small class="text-muted">
+                                Updated {{ itinerary.updated_at|format_datetime }}
+                            </small>
+                            <nav>
+                                <a href="{{ url_for('itineraries.detail', id=itinerary.id) }}" 
+                                   role="button" class="outline">View</a>
+                            </nav>
+                        </footer>
+                    </article>
+                {% endfor %}
+            </div>
+            
+            <p style="text-align: center; margin-top: 2rem;">
+                <a href="{{ url_for('itineraries.list') }}">View All Itineraries →</a>
+            </p>
+        {% else %}
+            <article>
+                <p style="text-align: center; padding: 2rem;">
+                    No itineraries found. 
+                    <a href="{{ url_for('itineraries.create') }}">Create your first itinerary</a>
+                </p>
+            </article>
+        {% endif %}
+    </section>
+    
+    <!-- Status Distribution -->
+    {% if analytics.status_breakdown %}
+    <section class="mb-2">
+        <h2>Status Distribution</h2>
+        <table class="compact">
+            <thead>
+                <tr>
+                    <th>Status</th>
+                    <th>Count</th>
+                    <th>Percentage</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for status, count in analytics.status_breakdown.items() %}
+                <tr>
+                    <td>
+                        <span class="badge badge-{{ status|lower|replace('_', '-') }}">
+                            {{ status|replace('_', ' ')|title }}
+                        </span>
+                    </td>
+                    <td>{{ count }}</td>
+                    <td>
+                        {% if metrics.total_itineraries > 0 %}
+                            {{ ((count / metrics.total_itineraries) * 100)|round(1) }}%
+                        {% else %}
+                            0%
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+    
+    <!-- Quick Actions -->
+    <section>
+        <h2>Quick Actions</h2>
+        <div class="grid-3">
+            <a href="{{ url_for('itineraries.create') }}" role="button">
+                Create New Itinerary
+            </a>
+            <a href="{{ url_for('itineraries.list') }}" role="button" class="outline">
+                Browse Itineraries
+            </a>
+            {% if enable_api_tester %}
+            <a href="{{ url_for('api_tester.index') }}" role="button" class="secondary">
+                Test API Endpoints
+            </a>
+            {% endif %}
+        </div>
+    </section>
+{% endblock %}

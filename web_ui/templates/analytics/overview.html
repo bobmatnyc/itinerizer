@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - {{ super() }}{% endblock %}
+
+{% block page_title %}Analytics Overview{% endblock %}
+{% block page_description %}
+    <p class="text-muted">System-wide insights and statistics</p>
+{% endblock %}
+
+{% block content %}
+<section>
+    <h2>Travel Analytics</h2>
+    <p>Analytics dashboard coming soon...</p>
+    
+    <div class="grid-3">
+        <article class="card">
+            <header>
+                <strong>0</strong>
+            </header>
+            <p class="text-muted text-small">Total Trips</p>
+        </article>
+        
+        <article class="card">
+            <header>
+                <strong>0</strong>
+            </header>
+            <p class="text-muted text-small">Total Travelers</p>
+        </article>
+        
+        <article class="card">
+            <header>
+                <strong>$0</strong>
+            </header>
+            <p class="text-muted text-small">Total Value</p>
+        </article>
+    </div>
+</section>
+{% endblock %}

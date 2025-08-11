@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+
+{% block title %}Review Parsed Itinerary - {{ super() }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-lg-10 mx-auto">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3">Review Parsed Itinerary</h1>
+                <div>
+                    {% if model_used %}
+                    <span class="badge bg-info me-2">
+                        <i class="bi bi-cpu"></i> {{ model_used }}
+                    </span>
+                    {% endif %}
+                    {% if tokens_used %}
+                    <span class="badge bg-secondary">
+                        <i class="bi bi-hash"></i> {{ tokens_used }} tokens
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Main Content -->
+                <div class="col-lg-8">
+                    <!-- Original Text -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h6 class="mb-0">Original Description</h6>
+                        </div>
+                        <div class="card-body">
+                            <p class="mb-0" style="white-space: pre-wrap;">{{ original_text }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Parsed Itinerary -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h6 class="mb-0">Parsed Itinerary Details</h6>
+                        </div>
+                        <div class="card-body">
+                            <form method="POST" action="{{ url_for('nlp.review_parsed') }}" id="reviewForm">
+                                {{ csrf_token() }}
+                                <input type="hidden" name="parsed_data" value="{{ parsed_data | tojson | e }}">
+                                
+                                <!-- Basic Information -->
+                                <div class="row mb-3">
+                                    <div class="col-md-12">
+                                        <label class="form-label">Title</label>
+                                        <input type="text" name="title" class="form-control" 
+                                               value="{{ parsed_data.title }}" required>
+                                    </div>
+                                </div>
+                                
+                                <div class="row mb-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label">Start Date</label>
+                                        <input type="date" name="start_date" class="form-control" 
+                                               value="{{ parsed_data.start_date }}" required>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">End Date</label>
+                                        <input type="date" name="end_date" class="form-control" 
+                                               value="{{ parsed_data.end_date }}" required>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Status</label>
+                                        <select name="status" class="form-select">
+                                            <option value="DRAFT" {% if parsed_data.status == 'DRAFT' %}selected{% endif %}>Draft</option>
+                                            <option value="PLANNED" {% if parsed_data.status == 'PLANNED' %}selected{% endif %}>Planned</option>
+                                            <option value="CONFIRMED" {% if parsed_data.status == 'CONFIRMED' %}selected{% endif %}>Confirmed</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- Travelers -->
+                                <h6 class="mb-2">Travelers</h6>
+                                <div class="table-responsive mb-3">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Type</th>
+                                                <th>Name</th>
+                                                <th>Email</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for traveler in parsed_data.travelers %}
+                                            <tr>
+                                                <td>
+                                                    <span class="badge bg-primary">{{ traveler.type }}</span>
+                                                </td>
+                                                <td>{{ traveler.first_name }} {{ traveler.last_name }}</td>
+                                                <td>{{ traveler.email or '-' }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <!-- Segments -->
+                                {% if parsed_data.segments %}
+                                <h6 class="mb-2">Travel Segments</h6>
+                                <div class="accordion mb-3" id="segmentsAccordion">
+                                    {% for segment in parsed_data.segments %}
+                                    <div class="accordion-item">
+                                        <h2 class="accordion-header">
+                                            <button class="accordion-button collapsed" type="button" 
+                                                    data-bs-toggle="collapse" 
+                                                    data-bs-target="#segment{{ loop.index }}">
+                                                <span class="me-2">{{ segment.type | segment_icon }}</span>
+                                                <strong>{{ segment.type }}</strong>
+                                                {% if segment.type == 'FLIGHT' %}
+                                                    - {{ segment.flight_number }} 
+                                                    ({{ segment.origin.name }} → {{ segment.destination.name }})
+                                                {% elif segment.type == 'HOTEL' %}
+                                                    - {{ segment.property.name }}
+                                                {% elif segment.type == 'MEETING' %}
+                                                    - {{ segment.title }}
+                                                {% endif %}
+                                            </button>
+                                        </h2>
+                                        <div id="segment{{ loop.index }}" class="accordion-collapse collapse" 
+                                             data-bs-parent="#segmentsAccordion">
+                                            <div class="accordion-body">
+                                                <pre class="bg-light p-2 rounded small">{{ segment | tojson(indent=2) }}</pre>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+
+                                <!-- Action Buttons -->
+                                <div class="d-flex justify-content-between">
+                                    <a href="{{ url_for('nlp.parse_itinerary') }}" class="btn btn-outline-secondary">
+                                        <i class="bi bi-arrow-left"></i> Back to Parse
+                                    </a>
+                                    <div>
+                                        <button type="button" class="btn btn-outline-primary me-2" 
+                                                onclick="showFullJSON()">
+                                            <i class="bi bi-code"></i> View JSON
+                                        </button>
+                                        <button type="submit" class="btn btn-success">
+                                            <i class="bi bi-check-circle"></i> Create Itinerary
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sidebar -->
+                <div class="col-lg-4">
+                    <!-- Extracted Information -->
+                    {% if extracted_info %}
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h6 class="mb-0">Extracted Information</h6>
+                        </div>
+                        <div class="card-body small">
+                            {% if extracted_info.dates %}
+                            <div class="mb-2">
+                                <strong>Dates:</strong>
+                                <ul class="mb-0">
+                                    {% for date in extracted_info.dates[:5] %}
+                                    <li>{{ date }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                            
+                            {% if extracted_info.flights %}
+                            <div class="mb-2">
+                                <strong>Flights:</strong>
+                                <ul class="mb-0">
+                                    {% for flight in extracted_info.flights %}
+                                    <li>{{ flight }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                            
+                            {% if extracted_info.hotels %}
+                            <div class="mb-2">
+                                <strong>Hotels:</strong>
+                                <ul class="mb-0">
+                                    {% for hotel in extracted_info.hotels %}
+                                    <li>{{ hotel }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                            
+                            {% if extracted_info.airports %}
+                            <div class="mb-2">
+                                <strong>Airports:</strong>
+                                <span class="badge bg-secondary me-1" 
+                                      {% for airport in extracted_info.airports %}>
+                                    {{ airport }}
+                                </span>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- AI Suggestions -->
+                    {% if suggestions %}
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0">
+                                <i class="bi bi-lightbulb"></i> AI Suggestions
+                            </h6>
+                        </div>
+                        <div class="card-body small">
+                            {% if suggestions.missing_info %}
+                            <div class="mb-3">
+                                <strong>Missing Information:</strong>
+                                <ul>
+                                    {% for item in suggestions.missing_info[:5] %}
+                                    <li>{{ item }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                            
+                            {% if suggestions.recommendations %}
+                            <div class="mb-3">
+                                <strong>Recommendations:</strong>
+                                <ul>
+                                    {% for rec in suggestions.recommendations[:5] %}
+                                    <li>{{ rec }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                            
+                            {% if suggestions.tips %}
+                            <div class="mb-3">
+                                <strong>Travel Tips:</strong>
+                                <ul>
+                                    {% for tip in suggestions.tips[:3] %}
+                                    <li>{{ tip }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JSON Modal -->
+<div class="modal fade" id="jsonModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Full JSON Data</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <pre class="bg-light p-3 rounded" style="max-height: 600px; overflow-y: auto;">{{ parsed_data | tojson(indent=2) }}</pre>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="copyJSON()">
+                    <i class="bi bi-clipboard"></i> Copy JSON
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function showFullJSON() {
+    const modal = new bootstrap.Modal(document.getElementById('jsonModal'));
+    modal.show();
+}
+
+function copyJSON() {
+    const jsonData = {{ parsed_data | tojson }};
+    navigator.clipboard.writeText(JSON.stringify(jsonData, null, 2))
+        .then(() => {
+            alert('JSON copied to clipboard!');
+        })
+        .catch(err => {
+            console.error('Failed to copy:', err);
+        });
+}
+
+// Auto-submit on changes
+document.getElementById('reviewForm').addEventListener('change', function() {
+    // Update the hidden parsed_data field with current form values
+    const parsedData = JSON.parse(this.parsed_data.value);
+    parsedData.title = this.title.value;
+    parsedData.start_date = this.start_date.value;
+    parsedData.end_date = this.end_date.value;
+    parsedData.status = this.status.value;
+    this.parsed_data.value = JSON.stringify(parsedData);
+});
+</script>
+{% endblock %}

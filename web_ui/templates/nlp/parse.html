@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}Parse Itinerary from Text - {{ super() }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3">Create Itinerary from Natural Language</h1>
+                <a href="{{ url_for('nlp.examples') }}" class="btn btn-outline-primary">
+                    <i class="bi bi-lightbulb"></i> View Examples
+                </a>
+            </div>
+
+            <!-- Instructions Card -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-magic"></i> AI-Powered Itinerary Creation
+                    </h5>
+                    <p class="card-text">
+                        Simply describe your trip in natural language, and our AI will convert it into a structured itinerary.
+                        Include details like:
+                    </p>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <ul class="small">
+                                <li>Travel dates and destinations</li>
+                                <li>Flight numbers and airlines</li>
+                                <li>Hotel names and check-in dates</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <ul class="small">
+                                <li>Meeting times and locations</li>
+                                <li>Activities and tours</li>
+                                <li>Number of travelers</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Parse Form -->
+            <div class="card">
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('nlp.parse_itinerary') }}" id="parseForm">
+                        {{ form.hidden_tag() }}
+                        
+                        <!-- Text Input -->
+                        <div class="mb-4">
+                            {{ form.text.label(class="form-label fw-bold") }}
+                            {{ form.text(class="form-control" + (" is-invalid" if form.text.errors else "")) }}
+                            {% if form.text.errors %}
+                                <div class="invalid-feedback">
+                                    {% for error in form.text.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <small class="form-text text-muted">
+                                Minimum 20 characters. Be as detailed as possible for best results.
+                            </small>
+                        </div>
+
+                        <!-- Optional Fields Row -->
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                {{ form.traveler_name.label(class="form-label") }}
+                                {{ form.traveler_name(class="form-control") }}
+                                <small class="form-text text-muted">
+                                    Optional: Will be used as primary traveler
+                                </small>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                {{ form.trip_type.label(class="form-label") }}
+                                {{ form.trip_type(class="form-select") }}
+                                <small class="form-text text-muted">
+                                    Let AI detect or specify manually
+                                </small>
+                            </div>
+                        </div>
+
+                        <!-- Enhancement Option -->
+                        <div class="mb-4">
+                            <div class="form-check">
+                                {{ form.auto_enhance(class="form-check-input") }}
+                                {{ form.auto_enhance.label(class="form-check-label") }}
+                            </div>
+                            <small class="form-text text-muted">
+                                Get AI suggestions for activities, restaurants, and travel tips
+                            </small>
+                        </div>
+
+                        <!-- Submit Buttons -->
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('itineraries.list') }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Back
+                            </a>
+                            <div>
+                                <button type="button" class="btn btn-outline-primary me-2" id="previewBtn">
+                                    <i class="bi bi-eye"></i> Preview Parse
+                                </button>
+                                <button type="submit" class="btn btn-primary" id="parseBtn">
+                                    <i class="bi bi-magic"></i> Parse with AI
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- AI Status Card (Initially Hidden) -->
+            <div class="card mt-4 d-none" id="statusCard">
+                <div class="card-body">
+                    <h6 class="card-subtitle mb-2 text-muted">AI Processing Status</h6>
+                    <div class="progress mb-2">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                             role="progressbar" style="width: 100%"></div>
+                    </div>
+                    <p class="small mb-0" id="statusMessage">Parsing your itinerary description...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="previewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Preview Parsed Data</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="previewContent">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="confirmParseBtn">
+                    Continue with Full Parse
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('parseForm');
+    const statusCard = document.getElementById('statusCard');
+    const statusMessage = document.getElementById('statusMessage');
+    const parseBtn = document.getElementById('parseBtn');
+    const previewBtn = document.getElementById('previewBtn');
+    const previewModal = new bootstrap.Modal(document.getElementById('previewModal'));
+    const confirmParseBtn = document.getElementById('confirmParseBtn');
+    
+    // Preview functionality
+    previewBtn.addEventListener('click', async function() {
+        const textInput = document.getElementById('text');
+        if (textInput.value.length < 20) {
+            alert('Please enter at least 20 characters to preview');
+            return;
+        }
+        
+        previewModal.show();
+        const previewContent = document.getElementById('previewContent');
+        previewContent.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>';
+        
+        try {
+            const response = await fetch('{{ url_for("nlp.api_parse") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrf_token]').value
+                },
+                body: JSON.stringify({
+                    text: textInput.value,
+                    context: {
+                        traveler_name: document.getElementById('traveler_name').value,
+                        trip_type: document.getElementById('trip_type').value
+                    }
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                previewContent.innerHTML = `
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle"></i> Successfully parsed!
+                    </div>
+                    <h6>Extracted Information:</h6>
+                    <pre class="bg-light p-3 rounded" style="max-height: 400px; overflow-y: auto;">
+${JSON.stringify(result.data, null, 2)}
+                    </pre>
+                `;
+            } else {
+                previewContent.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-circle"></i> Parse failed: ${result.error}
+                    </div>
+                `;
+            }
+        } catch (error) {
+            previewContent.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-circle"></i> Error: ${error.message}
+                </div>
+            `;
+        }
+    });
+    
+    // Confirm parse from preview
+    confirmParseBtn.addEventListener('click', function() {
+        previewModal.hide();
+        form.submit();
+    });
+    
+    // Show processing status when form is submitted
+    form.addEventListener('submit', function() {
+        statusCard.classList.remove('d-none');
+        parseBtn.disabled = true;
+        parseBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+        
+        // Update status messages
+        const messages = [
+            'Parsing your itinerary description...',
+            'Extracting dates and locations...',
+            'Identifying flights and hotels...',
+            'Structuring segment data...',
+            'Validating itinerary information...'
+        ];
+        
+        let messageIndex = 0;
+        const messageInterval = setInterval(() => {
+            messageIndex = (messageIndex + 1) % messages.length;
+            statusMessage.textContent = messages[messageIndex];
+        }, 2000);
+    });
+    
+    // Character counter
+    const textInput = document.getElementById('text');
+    const updateCounter = () => {
+        const length = textInput.value.length;
+        const label = document.querySelector('label[for="text"]');
+        const counterSpan = label.querySelector('.char-counter') || document.createElement('span');
+        counterSpan.className = 'char-counter float-end small ' + (length < 20 ? 'text-danger' : 'text-muted');
+        counterSpan.textContent = `${length}/5000`;
+        if (!label.querySelector('.char-counter')) {
+            label.appendChild(counterSpan);
+        }
+    };
+    
+    textInput.addEventListener('input', updateCounter);
+    updateCounter();
+});
+</script>
+{% endblock %}

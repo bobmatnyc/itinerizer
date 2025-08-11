@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome - {{ super() }}{% endblock %}
+
+{% block page_header %}
+<header style="text-align: center; padding: 4rem 0;">
+    <h1>{{ site_name }}</h1>
+    <p class="text-muted">{{ site_description }}</p>
+</header>
+{% endblock %}
+
+{% block content %}
+<section style="text-align: center; padding: 2rem 0;">
+    <h2>Pure Python Web UI for Travel Itinerary Management</h2>
+    <p>
+        A clean, server-side rendered interface for managing travel itineraries.
+        Built with Flask and styled with PicoCSS for an elegant, modern experience.
+    </p>
+    
+    <div style="margin-top: 2rem;">
+        <a href="{{ url_for('main.dashboard') }}" role="button">
+            Go to Dashboard
+        </a>
+        <a href="{{ url_for('itineraries.create') }}" role="button" class="outline">
+            Create Itinerary
+        </a>
+    </div>
+</section>
+
+<section class="mt-2">
+    <div class="grid-3">
+        <article>
+            <h3>🚀 Fast & Lightweight</h3>
+            <p>
+                Server-side rendering ensures fast page loads and minimal JavaScript.
+                Perfect for developers who prefer Python-first solutions.
+            </p>
+        </article>
+        
+        <article>
+            <h3>🎨 Elegant Design</h3>
+            <p>
+                Modern, responsive UI powered by PicoCSS. Clean semantic HTML
+                with automatic styling - no CSS classes needed.
+            </p>
+        </article>
+        
+        <article>
+            <h3>🔧 Developer Friendly</h3>
+            <p>
+                Built-in API testing tools, clear architecture, and easy integration
+                with the existing FastAPI backend.
+            </p>
+        </article>
+    </div>
+</section>
+
+<section class="mt-2" style="text-align: center;">
+    <h3>Getting Started</h3>
+    <p>
+        Make sure the FastAPI backend is running on port 8000, then access this UI on port 5000.
+    </p>
+    <pre><code># Terminal 1: Start the API
+python sample-code/travel-api-server.py
+
+# Terminal 2: Start the Web UI
+cd web_ui && python app.py</code></pre>
+</section>
+{% endblock %}

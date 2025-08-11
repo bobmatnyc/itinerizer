@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}API Tester - {{ super() }}{% endblock %}
+
+{% block page_title %}API Tester{% endblock %}
+{% block page_description %}
+    <p class="text-muted">Test and explore the Itinerizer REST API</p>
+{% endblock %}
+
+{% block content %}
+<section>
+    <h2>Available Endpoints</h2>
+    
+    {% for category, endpoints_list in endpoints.items() %}
+    <article>
+        <h3>{{ category }}</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 100px;">Method</th>
+                    <th>Path</th>
+                    <th>Description</th>
+                    <th style="width: 100px;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for endpoint in endpoints_list %}
+                <tr>
+                    <td>
+                        <code style="
+                            padding: 0.25rem 0.5rem;
+                            border-radius: 0.25rem;
+                            {% if endpoint.method == 'GET' %}
+                                background-color: var(--ins-color);
+                                color: white;
+                            {% elif endpoint.method == 'POST' %}
+                                background-color: var(--primary);
+                                color: var(--primary-inverse);
+                            {% elif endpoint.method == 'PUT' or endpoint.method == 'PATCH' %}
+                                background-color: var(--mark-color);
+                                color: var(--mark-background-color);
+                            {% elif endpoint.method == 'DELETE' %}
+                                background-color: var(--del-color);
+                                color: white;
+                            {% endif %}
+                        ">{{ endpoint.method }}</code>
+                    </td>
+                    <td><code>{{ endpoint.path }}</code></td>
+                    <td>{{ endpoint.description }}</td>
+                    <td>
+                        <button class="outline" onclick="testEndpoint('{{ endpoint.method }}', '{{ endpoint.path }}')">
+                            Test
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </article>
+    {% endfor %}
+</section>
+
+<section>
+    <h2>Request Builder</h2>
+    <form id="api-test-form">
+        <div class="grid">
+            <label>
+                Method
+                <select id="method">
+                    <option value="GET">GET</option>
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                    <option value="PATCH">PATCH</option>
+                    <option value="DELETE">DELETE</option>
+                </select>
+            </label>
+            
+            <label>
+                Endpoint
+                <input type="text" id="endpoint" placeholder="/api/v1/itineraries">
+            </label>
+        </div>
+        
+        <label>
+            Request Body (JSON)
+            <textarea id="request-body" rows="10" placeholder='{"key": "value"}'></textarea>
+        </label>
+        
+        <button type="submit">Send Request</button>
+    </form>
+</section>
+
+<section>
+    <h2>Response</h2>
+    <article id="response-container" style="display: none;">
+        <header>
+            <strong>Status: <span id="response-status"></span></strong>
+        </header>
+        <pre><code id="response-body"></code></pre>
+    </article>
+</section>
+
+<script>
+function testEndpoint(method, path) {
+    document.getElementById('method').value = method;
+    document.getElementById('endpoint').value = path;
+    
+    // Scroll to form
+    document.getElementById('api-test-form').scrollIntoView({ behavior: 'smooth' });
+}
+
+document.getElementById('api-test-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const method = document.getElementById('method').value;
+    const endpoint = document.getElementById('endpoint').value;
+    const body = document.getElementById('request-body').value;
+    
+    const responseContainer = document.getElementById('response-container');
+    const responseStatus = document.getElementById('response-status');
+    const responseBody = document.getElementById('response-body');
+    
+    try {
+        const options = {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        };
+        
+        if (method !== 'GET' && body) {
+            options.body = body;
+        }
+        
+        const response = await fetch('{{ api_base_url }}' + endpoint, options);
+        const data = await response.json();
+        
+        responseStatus.textContent = response.status + ' ' + response.statusText;
+        responseStatus.style.color = response.ok ? 'var(--ins-color)' : 'var(--del-color)';
+        responseBody.textContent = JSON.stringify(data, null, 2);
+        
+        responseContainer.style.display = 'block';
+        responseContainer.scrollIntoView({ behavior: 'smooth' });
+        
+    } catch (error) {
+        responseStatus.textContent = 'Error';
+        responseStatus.style.color = 'var(--del-color)';
+        responseBody.textContent = error.message;
+        responseContainer.style.display = 'block';
+    }
+});
+</script>
+{% endblock %}

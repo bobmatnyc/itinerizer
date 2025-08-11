@@ -1,0 +1,168 @@
+# Docker Compose configuration for Itinerizer
+version: '3.8'
+
+services:
+  # Production application
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: itinerizer-app
+    ports:
+      - "8000:8000"
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - PYTHONPATH=/app
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    networks:
+      - itinerizer-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Development environment
+  dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    container_name: itinerizer-dev
+    ports:
+      - "8001:8000"
+      - "5001:5000"
+      - "8888:8888"
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=1
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+      - /app/.git
+    networks:
+      - itinerizer-network
+    stdin_open: true
+    tty: true
+    command: tail -f /dev/null
+
+  # Test runner
+  test:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-test
+    environment:
+      - FLASK_ENV=testing
+      - PYTHONPATH=/app
+      - CI=true
+    volumes:
+      - .:/app
+      - test-results:/app/test-results
+      - htmlcov:/app/htmlcov
+    networks:
+      - itinerizer-network
+    profiles:
+      - testing
+    command: make test
+
+  # Test with coverage
+  test-coverage:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-test-coverage
+    environment:
+      - FLASK_ENV=testing
+      - PYTHONPATH=/app
+      - CI=true
+    volumes:
+      - .:/app
+      - test-results:/app/test-results
+      - htmlcov:/app/htmlcov
+    networks:
+      - itinerizer-network
+    profiles:
+      - testing
+    command: make coverage
+
+  # Linting and code quality
+  lint:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-lint
+    environment:
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+    networks:
+      - itinerizer-network
+    profiles:
+      - testing
+    command: make lint
+
+  # Security scanning
+  security:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: itinerizer-security
+    environment:
+      - PYTHONPATH=/app
+    volumes:
+      - .:/app
+      - security-reports:/app/security-reports
+    networks:
+      - itinerizer-network
+    profiles:
+      - testing
+    command: make security
+
+  # Database backup utility
+  backup:
+    image: alpine:latest
+    container_name: itinerizer-backup
+    volumes:
+      - ./data:/data
+      - ./backups:/backups
+    networks:
+      - itinerizer-network
+    profiles:
+      - utility
+    command: |
+      sh -c '
+        timestamp=$$(date +%Y%m%d_%H%M%S)
+        tar -czf /backups/itinerizer_backup_$$timestamp.tar.gz -C /data .
+        echo "Backup created: itinerizer_backup_$$timestamp.tar.gz"
+        ls -la /backups/
+      '
+
+  # Log aggregator (for production monitoring)
+  logs:
+    image: busybox:latest
+    container_name: itinerizer-logs
+    volumes:
+      - ./logs:/logs:ro
+    networks:
+      - itinerizer-network
+    profiles:
+      - monitoring
+    command: tail -f /logs/*.log
+
+networks:
+  itinerizer-network:
+    driver: bridge
+    name: itinerizer-network
+
+volumes:
+  test-results:
+    name: itinerizer-test-results
+  htmlcov:
+    name: itinerizer-coverage
+  security-reports:
+    name: itinerizer-security

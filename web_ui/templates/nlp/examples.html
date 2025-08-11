@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block title %}NLP Examples - {{ super() }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-lg-10 mx-auto">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3">Natural Language Parsing Examples</h1>
+                <a href="{{ url_for('nlp.parse_itinerary') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> Create New Itinerary
+                </a>
+            </div>
+
+            <!-- Instructions -->
+            <div class="alert alert-info mb-4">
+                <h5 class="alert-heading">
+                    <i class="bi bi-info-circle"></i> How to Use Natural Language Parsing
+                </h5>
+                <p>
+                    Our AI understands natural language descriptions of travel plans. Simply describe your trip 
+                    as you would to a friend, and the system will extract and structure all the relevant information.
+                </p>
+                <hr>
+                <p class="mb-0">
+                    <strong>Tips:</strong> Include specific dates, times, flight numbers, hotel names, and meeting details 
+                    for best results. The more detail you provide, the more accurate the parsing will be.
+                </p>
+            </div>
+
+            <!-- Example Cards -->
+            <div class="row">
+                {% for example in examples %}
+                <div class="col-lg-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="bi bi-file-text"></i> {{ example.title }}
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="card-text" style="white-space: pre-wrap;">{{ example.text }}</p>
+                        </div>
+                        <div class="card-footer">
+                            <div class="d-flex justify-content-between">
+                                <button class="btn btn-sm btn-outline-primary" 
+                                        onclick="copyExample('{{ example.text | e }}')">
+                                    <i class="bi bi-clipboard"></i> Copy
+                                </button>
+                                <button class="btn btn-sm btn-primary" 
+                                        onclick="useExample('{{ example.text | e }}')">
+                                    <i class="bi bi-arrow-right"></i> Use This Example
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Additional Examples Section -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">More Example Phrases</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Flight Information</h6>
+                            <ul class="small">
+                                <li>"Flying United flight UA325 at 8am"</li>
+                                <li>"Delta 747 departing JFK at 6:30 PM"</li>
+                                <li>"Return flight on Friday evening"</li>
+                                <li>"Red-eye from LAX to NYC"</li>
+                            </ul>
+                            
+                            <h6>Hotel Bookings</h6>
+                            <ul class="small">
+                                <li>"Staying at the Marriott for 3 nights"</li>
+                                <li>"Check into Hilton on Monday"</li>
+                                <li>"Four nights at the Grand Hyatt"</li>
+                                <li>"Hotel near Times Square"</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <h6>Meetings & Activities</h6>
+                            <ul class="small">
+                                <li>"Client meeting Tuesday at 2pm"</li>
+                                <li>"Conference at the convention center"</li>
+                                <li>"Dinner reservation at 7:30"</li>
+                                <li>"City tour on Wednesday morning"</li>
+                            </ul>
+                            
+                            <h6>Date & Time Phrases</h6>
+                            <ul class="small">
+                                <li>"Next Monday through Friday"</li>
+                                <li>"July 15-22"</li>
+                                <li>"This weekend"</li>
+                                <li>"Departing tomorrow morning"</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- What Gets Parsed -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">What Information Gets Extracted</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <h6><i class="bi bi-calendar"></i> Dates & Times</h6>
+                            <p class="small">
+                                Specific dates, relative dates (next week), 
+                                times of day, durations
+                            </p>
+                        </div>
+                        <div class="col-md-4">
+                            <h6><i class="bi bi-airplane"></i> Transportation</h6>
+                            <p class="small">
+                                Flight numbers, airlines, airports, 
+                                train stations, car rentals
+                            </p>
+                        </div>
+                        <div class="col-md-4">
+                            <h6><i class="bi bi-building"></i> Accommodations</h6>
+                            <p class="small">
+                                Hotel names, check-in/out dates, 
+                                room types, locations
+                            </p>
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-4">
+                            <h6><i class="bi bi-people"></i> Travelers</h6>
+                            <p class="small">
+                                Names, number of travelers, 
+                                adults/children designation
+                            </p>
+                        </div>
+                        <div class="col-md-4">
+                            <h6><i class="bi bi-briefcase"></i> Business</h6>
+                            <p class="small">
+                                Meetings, conferences, client names, 
+                                office locations
+                            </p>
+                        </div>
+                        <div class="col-md-4">
+                            <h6><i class="bi bi-star"></i> Activities</h6>
+                            <p class="small">
+                                Tours, restaurants, attractions, 
+                                events, reservations
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyExample(text) {
+    // Decode HTML entities
+    const textarea = document.createElement('textarea');
+    textarea.innerHTML = text;
+    const decodedText = textarea.value;
+    
+    navigator.clipboard.writeText(decodedText)
+        .then(() => {
+            // Show toast or alert
+            const toast = document.createElement('div');
+            toast.className = 'toast position-fixed bottom-0 end-0 m-3';
+            toast.innerHTML = `
+                <div class="toast-body">
+                    <i class="bi bi-check-circle text-success"></i> Example copied to clipboard!
+                </div>
+            `;
+            document.body.appendChild(toast);
+            const bsToast = new bootstrap.Toast(toast);
+            bsToast.show();
+            setTimeout(() => toast.remove(), 3000);
+        })
+        .catch(err => {
+            console.error('Failed to copy:', err);
+            alert('Failed to copy example');
+        });
+}
+
+function useExample(text) {
+    // Store in sessionStorage and redirect
+    sessionStorage.setItem('exampleText', text);
+    window.location.href = '{{ url_for("nlp.parse_itinerary") }}';
+}
+
+// Check if we have example text to use
+document.addEventListener('DOMContentLoaded', function() {
+    const exampleText = sessionStorage.getItem('exampleText');
+    if (exampleText && document.getElementById('text')) {
+        // Decode HTML entities
+        const textarea = document.createElement('textarea');
+        textarea.innerHTML = exampleText;
+        document.getElementById('text').value = textarea.value;
+        sessionStorage.removeItem('exampleText');
+        
+        // Show notification
+        const alert = document.createElement('div');
+        alert.className = 'alert alert-info alert-dismissible fade show mt-3';
+        alert.innerHTML = `
+            <i class="bi bi-info-circle"></i> Example text loaded. You can modify it before parsing.
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.querySelector('.card-body').insertBefore(alert, document.querySelector('form'));
+    }
+});
+</script>
+{% endblock %}

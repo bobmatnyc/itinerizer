@@ -1,0 +1,441 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop, 'feature/**', 'hotfix/**' ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+env:
+  PYTHON_VERSION: '3.11'
+  COVERAGE_THRESHOLD: 80
+
+jobs:
+  # Job 1: Code Quality and Linting
+  code-quality:
+    name: Code Quality & Linting
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r tests/requirements.txt
+        pip install black flake8 mypy pylint bandit safety
+
+    - name: Code formatting check (Black)
+      run: black --check --diff sample-code/ tests/ web_ui/
+
+    - name: Linting (Flake8)
+      run: flake8 sample-code/ tests/ web_ui/ --max-line-length=100 --extend-ignore=E203,W503
+
+    - name: Type checking (MyPy)
+      run: mypy sample-code/ --ignore-missing-imports
+
+    - name: Security scanning (Bandit)
+      run: bandit -r sample-code/ web_ui/ -f json -o bandit-report.json || true
+
+    - name: Dependency vulnerability check (Safety)
+      run: safety check --json --output safety-report.json || true
+
+    - name: Upload security reports
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: security-reports
+        path: |
+          bandit-report.json
+          safety-report.json
+
+  # Job 2: Unit Tests
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    needs: code-quality
+    strategy:
+      matrix:
+        python-version: ['3.9', '3.10', '3.11', '3.12']
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r tests/requirements.txt
+
+    - name: Run unit tests
+      run: |
+        python -m pytest tests/unit/ -v \
+          --cov=sample-code \
+          --cov-report=term-missing \
+          --cov-report=xml:coverage-unit.xml \
+          --cov-report=html:htmlcov-unit \
+          --junit-xml=unit-test-results.xml \
+          --tb=short
+
+    - name: Upload unit test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: unit-test-results-py${{ matrix.python-version }}
+        path: |
+          unit-test-results.xml
+          coverage-unit.xml
+          htmlcov-unit/
+
+    - name: Upload coverage to Codecov (Python 3.11 only)
+      if: matrix.python-version == '3.11'
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage-unit.xml
+        flags: unit
+        name: unit-tests
+
+  # Job 3: End-to-End Tests
+  e2e-tests:
+    name: End-to-End Tests
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    services:
+      # Add any required services (e.g., database, redis) here
+      http-server:
+        image: python:3.11-slim
+        options: --health-cmd "python --version" --health-interval 10s --health-timeout 5s --health-retries 5
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r tests/requirements.txt
+        pip install -r web_ui/requirements.txt
+
+    - name: Start API server in background
+      run: |
+        cd sample-code
+        python travel-api-server.py &
+        sleep 10
+      env:
+        PYTHONPATH: ${{ github.workspace }}
+
+    - name: Run E2E tests
+      run: |
+        python -m pytest tests/e2e/ -v \
+          --cov=sample-code \
+          --cov-report=term-missing \
+          --cov-report=xml:coverage-e2e.xml \
+          --cov-report=html:htmlcov-e2e \
+          --junit-xml=e2e-test-results.xml \
+          --tb=short
+
+    - name: Upload E2E test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: e2e-test-results
+        path: |
+          e2e-test-results.xml
+          coverage-e2e.xml
+          htmlcov-e2e/
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage-e2e.xml
+        flags: e2e
+        name: e2e-tests
+
+  # Job 4: Integration Tests (Web UI)
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r tests/requirements.txt
+        pip install -r web_ui/requirements.txt
+
+    - name: Start services
+      run: |
+        # Start API server
+        cd sample-code
+        python travel-api-server.py &
+        sleep 10
+        
+        # Start Web UI
+        cd ../web_ui
+        python app.py &
+        sleep 10
+      env:
+        PYTHONPATH: ${{ github.workspace }}
+        FLASK_ENV: testing
+
+    - name: Run Web UI integration tests
+      run: |
+        python test_web_ui.py
+        python web_ui/test_web_api.py
+
+    - name: Upload integration test artifacts
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: integration-test-artifacts
+        path: |
+          test_screenshots/
+          web_ui/test_report.md
+
+  # Job 5: Performance Tests
+  performance-tests:
+    name: Performance Tests
+    runs-on: ubuntu-latest
+    needs: [unit-tests, e2e-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r tests/requirements.txt
+        pip install locust
+
+    - name: Start API server
+      run: |
+        cd sample-code
+        python travel-api-server.py &
+        sleep 10
+      env:
+        PYTHONPATH: ${{ github.workspace }}
+
+    - name: Run performance tests
+      run: |
+        python -m pytest tests/ -v -m "benchmark" \
+          --benchmark-json=benchmark-results.json \
+          --tb=short
+      continue-on-error: true
+
+    - name: Upload performance test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: performance-test-results
+        path: benchmark-results.json
+
+  # Job 6: Combine Coverage and Generate Report
+  coverage-report:
+    name: Combined Coverage Report
+    runs-on: ubuntu-latest
+    needs: [unit-tests, e2e-tests]
+    if: always()
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+
+    - name: Download coverage artifacts
+      uses: actions/download-artifact@v3
+      with:
+        path: coverage-artifacts/
+
+    - name: Install coverage tools
+      run: |
+        python -m pip install --upgrade pip
+        pip install coverage[toml] coverage-badge
+
+    - name: Combine coverage reports
+      run: |
+        coverage combine coverage-artifacts/*/coverage-*.xml || true
+        coverage report --show-missing
+        coverage html -d htmlcov-combined
+        coverage xml -o coverage-combined.xml
+
+    - name: Generate coverage badge
+      run: |
+        coverage-badge -o coverage-badge.svg
+
+    - name: Upload combined coverage
+      uses: actions/upload-artifact@v3
+      with:
+        name: combined-coverage-report
+        path: |
+          htmlcov-combined/
+          coverage-combined.xml
+          coverage-badge.svg
+
+    - name: Upload final coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage-combined.xml
+        flags: combined
+        name: combined-coverage
+
+    - name: Check coverage threshold
+      run: |
+        COVERAGE=$(coverage report --format=total)
+        echo "Current coverage: $COVERAGE%"
+        if [ "$COVERAGE" -lt "${{ env.COVERAGE_THRESHOLD }}" ]; then
+          echo "Coverage $COVERAGE% is below threshold ${{ env.COVERAGE_THRESHOLD }}%"
+          exit 1
+        fi
+
+  # Job 7: Security Scan & Compliance
+  security-scan:
+    name: Security & Compliance Scan
+    runs-on: ubuntu-latest
+    needs: code-quality
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+
+    - name: Upload Trivy scan results to GitHub Security tab
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: 'trivy-results.sarif'
+
+    - name: Run CodeQL Analysis
+      uses: github/codeql-action/analyze@v2
+      with:
+        languages: python
+
+  # Job 8: Build and Test Docker Image
+  docker-build:
+    name: Docker Build & Test
+    runs-on: ubuntu-latest
+    needs: [unit-tests, e2e-tests]
+    if: github.event_name == 'push'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Build Docker image
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        file: ./docker/Dockerfile.test
+        push: false
+        tags: itinerizer:test
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Test Docker image
+      run: |
+        docker run --rm itinerizer:test make test
+
+  # Job 9: Deploy to Staging (on main branch)
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: [unit-tests, e2e-tests, integration-tests, security-scan, docker-build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: staging
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Deploy to staging environment
+      run: |
+        echo "Deploying to staging environment..."
+        # Add deployment steps here
+        # This could include:
+        # - Building production Docker image
+        # - Pushing to container registry
+        # - Updating staging environment
+        # - Running smoke tests against staging
+
+    - name: Run staging smoke tests
+      run: |
+        echo "Running smoke tests against staging..."
+        # Add staging smoke tests here
+
+  # Job 10: Notification
+  notify:
+    name: Notification
+    runs-on: ubuntu-latest
+    needs: [unit-tests, e2e-tests, integration-tests, coverage-report]
+    if: always()
+    
+    steps:
+    - name: Notify on success
+      if: ${{ needs.unit-tests.result == 'success' && needs.e2e-tests.result == 'success' && needs.integration-tests.result == 'success' }}
+      run: |
+        echo "✅ All tests passed successfully!"
+        # Add notification logic (Slack, Discord, etc.)
+
+    - name: Notify on failure
+      if: ${{ needs.unit-tests.result == 'failure' || needs.e2e-tests.result == 'failure' || needs.integration-tests.result == 'failure' }}
+      run: |
+        echo "❌ Some tests failed!"
+        # Add failure notification logic
+
+# Workflow-level timeout
+env:
+  WORKFLOW_TIMEOUT: 60

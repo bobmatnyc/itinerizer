@@ -1,0 +1,357 @@
+name: Scheduled Tests & Maintenance
+
+on:
+  schedule:
+    # Run full test suite daily at 2 AM UTC
+    - cron: '0 2 * * *'
+    # Run dependency audit weekly on Mondays at 6 AM UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      test_type:
+        description: 'Type of scheduled test to run'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+        - full
+        - security
+        - performance
+        - dependencies
+
+env:
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  # Full nightly test suite
+  nightly-tests:
+    name: Nightly Full Test Suite
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '0 2 * * *' || github.event.inputs.test_type == 'full'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r tests/requirements.txt
+        pip install -r web_ui/requirements.txt
+
+    - name: Run comprehensive test suite
+      run: |
+        # Run all tests with extended coverage
+        python -m pytest tests/ -v \
+          --cov=sample-code \
+          --cov=web_ui \
+          --cov-report=term-missing \
+          --cov-report=html:htmlcov-nightly \
+          --cov-report=xml:coverage-nightly.xml \
+          --junit-xml=nightly-test-results.xml \
+          --tb=long \
+          --maxfail=5 \
+          --timeout=300
+
+    - name: Generate detailed test report
+      run: |
+        python -c "
+        import xml.etree.ElementTree as ET
+        tree = ET.parse('nightly-test-results.xml')
+        root = tree.getroot()
+        tests = int(root.get('tests', 0))
+        failures = int(root.get('failures', 0))
+        errors = int(root.get('errors', 0))
+        skipped = int(root.get('skipped', 0))
+        
+        print(f'Nightly Test Report:')
+        print(f'==================')
+        print(f'Total Tests: {tests}')
+        print(f'Passed: {tests - failures - errors - skipped}')
+        print(f'Failed: {failures}')
+        print(f'Errors: {errors}')
+        print(f'Skipped: {skipped}')
+        print(f'Success Rate: {((tests - failures - errors) / tests * 100):.2f}%')
+        "
+
+    - name: Upload nightly test artifacts
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: nightly-test-results
+        path: |
+          nightly-test-results.xml
+          coverage-nightly.xml
+          htmlcov-nightly/
+
+  # Security audit
+  security-audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '0 6 * * 1' || github.event.inputs.test_type == 'security'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+
+    - name: Install security tools
+      run: |
+        python -m pip install --upgrade pip
+        pip install safety bandit semgrep pip-audit
+
+    - name: Run pip-audit
+      run: pip-audit --format=json --output=pip-audit-report.json
+
+    - name: Run Safety check
+      run: safety check --json --output=safety-audit-report.json
+
+    - name: Run Bandit security scan
+      run: bandit -r sample-code/ web_ui/ -f json -o bandit-audit-report.json
+
+    - name: Run Semgrep security scan
+      run: |
+        semgrep --config=auto --json --output=semgrep-audit-report.json sample-code/ web_ui/ || true
+
+    - name: Upload security audit reports
+      uses: actions/upload-artifact@v3
+      with:
+        name: security-audit-reports
+        path: |
+          pip-audit-report.json
+          safety-audit-report.json
+          bandit-audit-report.json
+          semgrep-audit-report.json
+
+  # Performance benchmarking
+  performance-benchmark:
+    name: Performance Benchmark
+    runs-on: ubuntu-latest
+    if: github.event.inputs.test_type == 'performance'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r tests/requirements.txt
+        pip install pytest-benchmark locust memory-profiler
+
+    - name: Start API server
+      run: |
+        cd sample-code
+        python travel-api-server.py &
+        sleep 10
+      env:
+        PYTHONPATH: ${{ github.workspace }}
+
+    - name: Run benchmark tests
+      run: |
+        python -m pytest tests/ -v -m "benchmark" \
+          --benchmark-json=benchmark-results.json \
+          --benchmark-histogram=benchmark-histogram \
+          --benchmark-save=benchmark-$(date +%Y%m%d) \
+          --tb=short
+
+    - name: Run load tests with Locust
+      run: |
+        # Create a simple Locust test file
+        cat > locustfile.py << EOF
+        from locust import HttpUser, task, between
+        import json
+
+        class ItineraryUser(HttpUser):
+            wait_time = between(1, 3)
+            
+            def on_start(self):
+                self.base_url = "http://localhost:8000"
+            
+            @task(3)
+            def get_itineraries(self):
+                self.client.get("/itineraries")
+            
+            @task(2)
+            def get_travelers(self):
+                self.client.get("/travelers")
+            
+            @task(1)
+            def create_itinerary(self):
+                data = {
+                    "title": "Load Test Itinerary",
+                    "description": "Performance testing",
+                    "start_date": "2024-08-15",
+                    "end_date": "2024-08-20"
+                }
+                self.client.post("/itineraries", json=data)
+        EOF
+        
+        locust -f locustfile.py --headless --users 10 --spawn-rate 2 --run-time 60s --host=http://localhost:8000
+
+    - name: Upload performance reports
+      uses: actions/upload-artifact@v3
+      with:
+        name: performance-benchmark-results
+        path: |
+          benchmark-results.json
+          benchmark-histogram/
+
+  # Dependency audit
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '0 6 * * 1' || github.event.inputs.test_type == 'dependencies'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+
+    - name: Install audit tools
+      run: |
+        python -m pip install --upgrade pip
+        pip install pip-audit piprot pipdeptree
+
+    - name: Generate dependency tree
+      run: |
+        pipdeptree --json > dependency-tree.json
+        pipdeptree --graph-output png > dependency-graph.png
+
+    - name: Check for outdated packages
+      run: |
+        piprot --outdated requirements.txt > outdated-deps-main.txt || true
+        piprot --outdated tests/requirements.txt > outdated-deps-test.txt || true
+        piprot --outdated web_ui/requirements.txt > outdated-deps-webui.txt || true
+
+    - name: Audit dependencies for vulnerabilities
+      run: |
+        pip-audit --format=json --output=dependency-audit.json
+
+    - name: Generate dependency report
+      run: |
+        python -c "
+        import json
+        import os
+        
+        print('Dependency Audit Report')
+        print('======================')
+        
+        # Load vulnerability audit
+        if os.path.exists('dependency-audit.json'):
+            with open('dependency-audit.json') as f:
+                audit_data = json.load(f)
+                vulns = audit_data.get('vulnerabilities', [])
+                print(f'Security Vulnerabilities Found: {len(vulns)}')
+                for vuln in vulns[:5]:  # Show first 5
+                    print(f'  - {vuln.get(\"package\")}: {vuln.get(\"advisory_id\")}')
+        
+        # Check outdated packages
+        outdated_files = ['outdated-deps-main.txt', 'outdated-deps-test.txt', 'outdated-deps-webui.txt']
+        for file in outdated_files:
+            if os.path.exists(file):
+                with open(file) as f:
+                    content = f.read()
+                    if content.strip():
+                        print(f'\\nOutdated packages in {file}:')
+                        print(content[:500])  # First 500 chars
+        "
+
+    - name: Upload dependency audit artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: dependency-audit-reports
+        path: |
+          dependency-tree.json
+          dependency-graph.png
+          outdated-deps-*.txt
+          dependency-audit.json
+
+  # Cleanup old artifacts
+  cleanup:
+    name: Cleanup Old Artifacts
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '0 2 * * *'
+    
+    steps:
+    - name: Delete old workflow runs
+      uses: actions/github-script@v6
+      with:
+        script: |
+          const { data: runs } = await github.rest.actions.listWorkflowRunsForRepo({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            per_page: 100
+          });
+          
+          const now = new Date();
+          const thirtyDaysAgo = new Date(now.getTime() - (30 * 24 * 60 * 60 * 1000));
+          
+          for (const run of runs.workflow_runs) {
+            const createdAt = new Date(run.created_at);
+            if (createdAt < thirtyDaysAgo && run.status === 'completed') {
+              console.log(`Deleting run ${run.id} created at ${run.created_at}`);
+              await github.rest.actions.deleteWorkflowRun({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: run.id
+              });
+            }
+          }
+
+  # Notification for scheduled runs
+  notify-scheduled:
+    name: Notify Scheduled Results
+    runs-on: ubuntu-latest
+    needs: [nightly-tests, security-audit, dependency-audit]
+    if: always() && (github.event.schedule != '' || github.event_name == 'workflow_dispatch')
+    
+    steps:
+    - name: Generate summary report
+      run: |
+        echo "Scheduled Tests Summary" > summary.txt
+        echo "======================" >> summary.txt
+        echo "Date: $(date)" >> summary.txt
+        echo "" >> summary.txt
+        
+        if [ "${{ needs.nightly-tests.result }}" != "" ]; then
+          echo "Nightly Tests: ${{ needs.nightly-tests.result }}" >> summary.txt
+        fi
+        
+        if [ "${{ needs.security-audit.result }}" != "" ]; then
+          echo "Security Audit: ${{ needs.security-audit.result }}" >> summary.txt
+        fi
+        
+        if [ "${{ needs.dependency-audit.result }}" != "" ]; then
+          echo "Dependency Audit: ${{ needs.dependency-audit.result }}" >> summary.txt
+        fi
+        
+        cat summary.txt
+
+    - name: Upload summary
+      uses: actions/upload-artifact@v3
+      with:
+        name: scheduled-test-summary
+        path: summary.txt

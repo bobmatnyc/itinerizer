@@ -5,6 +5,19 @@ All notable changes to Itinerizer will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2025-01-11
+
+### Fixed
+- **Critical**: Fixed infinite recursion bug in `FlightSegment.sync_times()` method
+- **Critical**: Fixed infinite recursion bug in `HotelSegment.sync_dates()` method
+- Changed validators from `mode='after'` to `mode='before'` to prevent re-validation loops
+- Both segment types now properly sync their datetime fields without causing recursion
+
+### Technical Details
+- FlightSegment now syncs `start_datetime` with `departure_datetime` during initialization
+- HotelSegment now syncs `start_datetime` and `end_datetime` from check-in/out dates during initialization
+- Validation still ensures arrival times are after departure times
+
 ## [0.5.0] - 2025-01-11
 
 ### Added

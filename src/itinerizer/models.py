@@ -174,13 +174,21 @@ class FlightSegment(BaseSegment):
     seat_assignments: Dict[str, str] = Field(default_factory=dict)  # traveler_id -> seat
     duration_minutes: Optional[int] = None
     
-    @model_validator(mode='after')
-    def sync_times(self):
-        self.start_datetime = self.departure_datetime
-        self.end_datetime = self.arrival_datetime
-        if self.arrival_datetime <= self.departure_datetime:
-            raise ValueError("arrival must be after departure")
-        return self
+    @model_validator(mode='before')
+    @classmethod
+    def sync_times(cls, values):
+        # Sync times during initialization, not after
+        if isinstance(values, dict):
+            if 'departure_datetime' in values and 'start_datetime' not in values:
+                values['start_datetime'] = values['departure_datetime']
+            if 'arrival_datetime' in values and 'end_datetime' not in values:
+                values['end_datetime'] = values['arrival_datetime']
+            
+            # Validate arrival after departure
+            if 'arrival_datetime' in values and 'departure_datetime' in values:
+                if values['arrival_datetime'] <= values['departure_datetime']:
+                    raise ValueError("arrival must be after departure")
+        return values
 
 
 class HotelSegment(BaseSegment):
@@ -201,24 +209,32 @@ class HotelSegment(BaseSegment):
     cancellation_policy: Optional[str] = None
     amenities: List[str] = Field(default_factory=list)
     
-    @model_validator(mode='after')
-    def sync_dates(self):
-        # Convert check-in/out dates to datetime for start/end
-        check_in_hour = int(self.check_in_time.split(':')[0])
-        check_out_hour = int(self.check_out_time.split(':')[0])
-        
-        self.start_datetime = datetime.combine(
-            self.check_in_date, 
-            datetime.min.time().replace(hour=check_in_hour)
-        )
-        self.end_datetime = datetime.combine(
-            self.check_out_date,
-            datetime.min.time().replace(hour=check_out_hour)
-        )
-        
-        if self.check_out_date <= self.check_in_date:
-            raise ValueError("check_out_date must be after check_in_date")
-        return self
+    @model_validator(mode='before')
+    @classmethod
+    def sync_dates(cls, values):
+        # Convert check-in/out dates to datetime for start/end during initialization
+        if isinstance(values, dict):
+            if 'check_in_date' in values and 'start_datetime' not in values:
+                check_in_time = values.get('check_in_time', '15:00')
+                check_in_hour = int(check_in_time.split(':')[0])
+                values['start_datetime'] = datetime.combine(
+                    values['check_in_date'], 
+                    datetime.min.time().replace(hour=check_in_hour)
+                )
+            
+            if 'check_out_date' in values and 'end_datetime' not in values:
+                check_out_time = values.get('check_out_time', '11:00')
+                check_out_hour = int(check_out_time.split(':')[0])
+                values['end_datetime'] = datetime.combine(
+                    values['check_out_date'],
+                    datetime.min.time().replace(hour=check_out_hour)
+                )
+            
+            # Validate checkout after checkin
+            if 'check_out_date' in values and 'check_in_date' in values:
+                if values['check_out_date'] <= values['check_in_date']:
+                    raise ValueError("check_out_date must be after check_in_date")
+        return values
 
 
 class MeetingSegment(BaseSegment):

@@ -180,3 +180,9 @@ validation-results.log
 # Keep example data
 !data/itineraries/.gitkeep
 !data/backups/.gitkeep
+
+# Environment files with secrets
+.env.local
+*.env.local
+.env.production
+.env.*.local

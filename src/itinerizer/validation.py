@@ -3,9 +3,9 @@ Validation utilities for Itinerizer.
 """
 
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Set
 
-from .models import Itinerary
+from .models import Itinerary, SegmentType
 
 
 @dataclass
@@ -55,30 +55,95 @@ class ItineraryValidator:
         return result
     
     def _validate_segment_order(self, itinerary: Itinerary, result: ValidationResult):
-        """Validate segment chronology"""
+        """Validate segment chronology with smart overlap detection"""
         if not itinerary.segments:
             return
         
+        # Define segment categories
+        BACKGROUND_SEGMENTS = {SegmentType.HOTEL}  # Can overlap with other segments
+        FOREGROUND_SEGMENTS = {SegmentType.MEETING, SegmentType.ACTIVITY, SegmentType.CUSTOM}  # Can overlap with background
+        EXCLUSIVE_SEGMENTS = {SegmentType.FLIGHT, SegmentType.TRANSFER}  # Cannot overlap with anything
+        
         sorted_segments = sorted(itinerary.segments, key=lambda s: s.start_datetime)
         
-        for i in range(len(sorted_segments) - 1):
+        for i in range(len(sorted_segments)):
             current = sorted_segments[i]
-            next_seg = sorted_segments[i + 1]
+            
+            # Check for conflicts with other segments
+            for j in range(i + 1, len(sorted_segments)):
+                other = sorted_segments[j]
+                
+                # Check if segments overlap
+                if current.end_datetime > other.start_datetime:
+                    # Determine if this overlap is allowed
+                    current_type = current.type
+                    other_type = other.type
+                    
+                    # Hotels can overlap with meetings/activities/custom segments
+                    if (current_type in BACKGROUND_SEGMENTS and other_type in FOREGROUND_SEGMENTS) or \
+                       (other_type in BACKGROUND_SEGMENTS and current_type in FOREGROUND_SEGMENTS):
+                        continue  # This overlap is allowed
+                    
+                    # Hotels can also overlap with transportation (checking in before flight, checking out after arrival)
+                    if (current_type in BACKGROUND_SEGMENTS and other_type in EXCLUSIVE_SEGMENTS) or \
+                       (other_type in BACKGROUND_SEGMENTS and current_type in EXCLUSIVE_SEGMENTS):
+                        continue  # This overlap is allowed (hotel spans the travel days)
+                    
+                    # Background segments (hotels) can overlap with each other (e.g., switching hotels)
+                    if current_type in BACKGROUND_SEGMENTS and other_type in BACKGROUND_SEGMENTS:
+                        # Only warn if they overlap significantly (more than check-in/out time overlap)
+                        overlap_hours = (min(current.end_datetime, other.end_datetime) - 
+                                       max(current.start_datetime, other.start_datetime)).total_seconds() / 3600
+                        if overlap_hours > 4:  # More than 4 hours overlap
+                            result.warnings.append(
+                                ValidationError(
+                                    "HOTEL_OVERLAP",
+                                    f"Hotels overlap significantly: {current.id} and {other.id}"
+                                )
+                            )
+                        continue
+                    
+                    # Exclusive segments (flights/transfers) cannot overlap with EACH OTHER
+                    if current_type in EXCLUSIVE_SEGMENTS and other_type in EXCLUSIVE_SEGMENTS:
+                        result.errors.append(
+                            ValidationError(
+                                "EXCLUSIVE_SEGMENT_OVERLAP",
+                                f"Transportation segments cannot overlap: {current.id} ({current_type.value}) and {other.id} ({other_type.value})"
+                            )
+                        )
+                        continue
+                    
+                    # Foreground segments (meetings/activities) can overlap with each other but generate a warning
+                    if current_type in FOREGROUND_SEGMENTS and other_type in FOREGROUND_SEGMENTS:
+                        result.warnings.append(
+                            ValidationError(
+                                "ACTIVITY_OVERLAP",
+                                f"Activities/meetings overlap: {current.id} and {other.id} - verify this is intentional"
+                            )
+                        )
+                        continue
+                    
+                    # Any other overlap is an error
+                    result.errors.append(
+                        ValidationError(
+                            "SEGMENT_OVERLAP",
+                            f"Segments overlap: {current.id} ({current_type.value}) and {other.id} ({other_type.value})"
+                        )
+                    )
+                    
+        # Check for large gaps (but only between exclusive segments like flights)
+        exclusive_segments = [s for s in sorted_segments if s.type in EXCLUSIVE_SEGMENTS]
+        for i in range(len(exclusive_segments) - 1):
+            current = exclusive_segments[i]
+            next_seg = exclusive_segments[i + 1]
             
             gap = (next_seg.start_datetime - current.end_datetime).total_seconds()
             
-            if gap < 0:
-                result.errors.append(
-                    ValidationError(
-                        "SEGMENT_OVERLAP",
-                        f"Segments overlap: {current.id} and {next_seg.id}"
-                    )
-                )
-            elif gap > 86400:  # More than 24 hours
+            if gap > 86400:  # More than 24 hours
                 result.warnings.append(
                     ValidationError(
                         "LARGE_GAP",
-                        f"Large gap between segments: {current.id} and {next_seg.id}"
+                        f"Large gap between transportation segments: {current.id} and {next_seg.id}"
                     )
                 )
     

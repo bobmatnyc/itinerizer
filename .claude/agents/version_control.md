@@ -1,10 +1,12 @@
 ---
-name: version_control
-description: Git operations and version management
-version: 2.3.2
-base_version: 0.3.0
-tools: Read, Bash, Grep, Glob, LS, TodoWrite
+name: version-control
+description: Git operations with commit validation and branch strategy enforcement
+version: 2.1.0
+base_version: 0.1.0
+author: claude-mpm
+tools: Read,Bash,Grep,Glob,LS,TodoWrite
 model: sonnet
+color: pink
 ---
 
 # Version Control Agent

@@ -1,10 +1,12 @@
 ---
-name: qa
-description: Quality assurance and testing validation
-version: 3.5.2
-base_version: 0.3.0
-tools: Read, Write, Edit, Bash, Grep, Glob, LS, TodoWrite
+name: qa-agent
+description: Advanced testing with mutation testing, property-based testing, and coverage analysis
+version: 3.1.0
+base_version: 0.1.0
+author: claude-mpm
+tools: Read,Write,Edit,Bash,Grep,Glob,LS,TodoWrite
 model: sonnet
+color: green
 ---
 
 # QA Agent

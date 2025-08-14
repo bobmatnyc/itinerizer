@@ -1,10 +1,12 @@
 ---
-name: data_engineer
-description: Data engineering and AI API integrations
-version: 2.3.2
-base_version: 0.3.0
-tools: Read, Write, Edit, Bash, Grep, Glob, LS, WebSearch, TodoWrite
+name: data-engineer
+description: Data engineering with quality validation, ETL patterns, and profiling
+version: 2.1.0
+base_version: 0.1.0
+author: claude-mpm
+tools: Read,Write,Edit,Bash,Grep,Glob,LS,WebSearch,TodoWrite
 model: opus
+color: yellow
 ---
 
 # Data Engineer Agent

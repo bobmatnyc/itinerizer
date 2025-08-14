@@ -5,6 +5,27 @@ All notable changes to Itinerizer will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2025-01-11
+
+### Fixed
+- **Critical**: Fixed overlap validation to support realistic business travel scenarios
+- Implemented smart segment categorization:
+  - **Background segments** (hotels): Can overlap with any other segments
+  - **Foreground segments** (meetings/activities): Can overlap with hotels and each other (with warnings)
+  - **Exclusive segments** (flights/transfers): Cannot overlap with each other
+- The library now properly handles multi-day hotel stays with meetings and activities during the stay
+
+### Changed
+- Complete rewrite of `ItineraryValidator._validate_segment_order()` method
+- Hotels no longer conflict with flights, transfers, meetings, or activities
+- Only transportation segments (flights/transfers) are validated for mutual exclusivity
+- Meeting/activity overlaps generate warnings instead of errors
+
+### Impact
+- Resolves the major limitation that made the library unsuitable for real-world business travel
+- Enables proper modeling of typical business trips with hotels spanning multiple days
+- Maintains safety by preventing impossible scenarios (overlapping flights)
+
 ## [0.5.1] - 2025-01-11
 
 ### Fixed

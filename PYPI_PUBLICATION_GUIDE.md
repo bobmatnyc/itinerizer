@@ -270,7 +270,7 @@ git push origin v0.5.0
 ### Getting Help
 
 1. **Check documentation**: https://itinerizer.readthedocs.io
-2. **Search issues**: https://github.com/yourusername/itinerizer/issues
+2. **Search issues**: https://github.com/bobmatnyc/itinerizer/issues
 3. **Create new issue**: Include error messages and steps to reproduce
 4. **PyPI support**: https://pypi.org/help/
 

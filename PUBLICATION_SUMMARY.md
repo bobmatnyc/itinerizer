@@ -127,7 +127,7 @@ pip install --index-url https://test.pypi.org/simple/ \
 
 ### Getting Help
 - Review `PYPI_PUBLICATION_GUIDE.md` for detailed troubleshooting
-- Check GitHub issues: https://github.com/yourusername/itinerizer/issues
+- Check GitHub issues: https://github.com/bobmatnyc/itinerizer/issues
 - PyPI support: https://pypi.org/help/
 
 ## ✅ Publication Checklist

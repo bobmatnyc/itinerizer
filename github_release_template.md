@@ -93,7 +93,7 @@ See the [migration guide](https://itinerizer.readthedocs.io/migration/) for upgr
 Thanks to all contributors who made this release possible!
 
 ## 🛠️ Full Changelog
-**Full Changelog**: https://github.com/yourusername/itinerizer/compare/v0.4.0...v0.5.0
+**Full Changelog**: https://github.com/bobmatnyc/itinerizer/compare/v0.4.0...v0.5.0
 
 ---
 

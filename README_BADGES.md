@@ -37,18 +37,18 @@ Add these badges to your README.md after successful PyPI publication.
 ## Additional Quality Badges
 
 ```markdown
-[![Code Quality](https://img.shields.io/codacy/grade/[CODACY_PROJECT_ID])](https://www.codacy.com/app/yourusername/itinerizer)
-[![Coverage](https://img.shields.io/codecov/c/github/yourusername/itinerizer)](https://codecov.io/gh/yourusername/itinerizer)
-[![Build Status](https://img.shields.io/github/workflow/status/yourusername/itinerizer/CI)](https://github.com/yourusername/itinerizer/actions)
+[![Code Quality](https://img.shields.io/codacy/grade/[CODACY_PROJECT_ID])](https://www.codacy.com/app/bobmatnyc/itinerizer)
+[![Coverage](https://img.shields.io/codecov/c/github/bobmatnyc/itinerizer)](https://codecov.io/gh/bobmatnyc/itinerizer)
+[![Build Status](https://img.shields.io/github/workflow/status/bobmatnyc/itinerizer/CI)](https://github.com/bobmatnyc/itinerizer/actions)
 ```
 
 ## GitHub Badges
 
 ```markdown
-[![GitHub Stars](https://img.shields.io/github/stars/yourusername/itinerizer.svg)](https://github.com/yourusername/itinerizer/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/yourusername/itinerizer.svg)](https://github.com/yourusername/itinerizer/network)
-[![GitHub Issues](https://img.shields.io/github/issues/yourusername/itinerizer.svg)](https://github.com/yourusername/itinerizer/issues)
-[![Latest Release](https://img.shields.io/github/release/yourusername/itinerizer.svg)](https://github.com/yourusername/itinerizer/releases/latest)
+[![GitHub Stars](https://img.shields.io/github/stars/bobmatnyc/itinerizer.svg)](https://github.com/bobmatnyc/itinerizer/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/bobmatnyc/itinerizer.svg)](https://github.com/bobmatnyc/itinerizer/network)
+[![GitHub Issues](https://img.shields.io/github/issues/bobmatnyc/itinerizer.svg)](https://github.com/bobmatnyc/itinerizer/issues)
+[![Latest Release](https://img.shields.io/github/release/bobmatnyc/itinerizer.svg)](https://github.com/bobmatnyc/itinerizer/releases/latest)
 ```
 
 ## Recommended Badge Layout
@@ -62,7 +62,7 @@ Place these at the top of your README.md, after the title:
 [![Python Support](https://img.shields.io/pypi/pyversions/itinerizer.svg)](https://pypi.org/project/itinerizer/)
 [![Downloads](https://img.shields.io/pypi/dm/itinerizer.svg)](https://pypi.org/project/itinerizer/)
 [![License](https://img.shields.io/pypi/l/itinerizer.svg)](https://pypi.org/project/itinerizer/)
-[![Build Status](https://img.shields.io/github/workflow/status/yourusername/itinerizer/CI)](https://github.com/yourusername/itinerizer/actions)
+[![Build Status](https://img.shields.io/github/workflow/status/bobmatnyc/itinerizer/CI)](https://github.com/bobmatnyc/itinerizer/actions)
 
 A comprehensive travel itinerary management system with JSON storage.
 
@@ -87,7 +87,7 @@ You can customize badge colors:
 
 1. **Wait for PyPI indexing**: Badges may take a few minutes to update after publication
 2. **Test badge URLs**: Click each badge to ensure they link correctly
-3. **Update repository URLs**: Replace `yourusername` with your actual GitHub username
+3. **Update repository URLs**: Replace `bobmatnyc` with your actual GitHub username
 4. **Add to README**: Insert the chosen badges at the top of your README.md
 5. **Commit changes**: 
    ```bash

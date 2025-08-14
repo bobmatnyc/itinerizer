@@ -29,7 +29,7 @@ By participating in this project, you agree to abide by our Code of Conduct:
 1. Fork the repository on GitHub
 2. Clone your fork locally:
    ```bash
-   git clone https://github.com/yourusername/itinerizer.git
+   git clone https://github.com/bobmatnyc/itinerizer.git
    cd itinerizer
    ```
 3. Add the upstream repository:
@@ -80,7 +80,7 @@ python app.py
 
 ### Reporting Bugs
 
-1. Check if the bug has already been reported in [Issues](https://github.com/yourusername/itinerizer/issues)
+1. Check if the bug has already been reported in [Issues](https://github.com/bobmatnyc/itinerizer/issues)
 2. If not, create a new issue with:
    - Clear, descriptive title
    - Steps to reproduce
@@ -327,7 +327,7 @@ We use Semantic Versioning (MAJOR.MINOR.PATCH):
 ## Getting Help
 
 - Check the [documentation](https://itinerizer.readthedocs.io)
-- Ask questions in [Discussions](https://github.com/yourusername/itinerizer/discussions)
+- Ask questions in [Discussions](https://github.com/bobmatnyc/itinerizer/discussions)
 - Join our [Discord server](https://discord.gg/itinerizer)
 - Email: contact@itinerizer.io
 

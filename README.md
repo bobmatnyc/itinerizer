@@ -2,10 +2,10 @@
 
 [![PyPI Version](https://img.shields.io/pypi/v/itinerizer)](https://pypi.org/project/itinerizer/)
 [![Python Versions](https://img.shields.io/pypi/pyversions/itinerizer)](https://pypi.org/project/itinerizer/)
-[![License](https://img.shields.io/pypi/l/itinerizer)](https://github.com/yourusername/itinerizer/blob/main/LICENSE)
+[![License](https://img.shields.io/pypi/l/itinerizer)](https://github.com/bobmatnyc/itinerizer/blob/main/LICENSE)
 [![Documentation Status](https://readthedocs.org/projects/itinerizer/badge/?version=latest)](https://itinerizer.readthedocs.io/en/latest/?badge=latest)
-[![Tests](https://github.com/yourusername/itinerizer/workflows/Tests/badge.svg)](https://github.com/yourusername/itinerizer/actions)
-[![Coverage](https://codecov.io/gh/yourusername/itinerizer/branch/main/graph/badge.svg)](https://codecov.io/gh/yourusername/itinerizer)
+[![Tests](https://github.com/bobmatnyc/itinerizer/workflows/Tests/badge.svg)](https://github.com/bobmatnyc/itinerizer/actions)
+[![Coverage](https://codecov.io/gh/bobmatnyc/itinerizer/branch/main/graph/badge.svg)](https://codecov.io/gh/bobmatnyc/itinerizer)
 
 A comprehensive travel itinerary management system with JSON storage, REST API, and web interface.
 
@@ -306,7 +306,7 @@ itinerary.metadata = {
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/itinerizer.git
+git clone https://github.com/bobmatnyc/itinerizer.git
 cd itinerizer
 
 # Create virtual environment
@@ -380,13 +380,13 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guid
 
 - [Full Documentation](https://itinerizer.readthedocs.io)
 - [API Reference](https://itinerizer.readthedocs.io/api)
-- [Examples](https://github.com/yourusername/itinerizer/tree/main/examples)
+- [Examples](https://github.com/bobmatnyc/itinerizer/tree/main/examples)
 - [Changelog](CHANGELOG.md)
 
 ## Support
 
-- [Issue Tracker](https://github.com/yourusername/itinerizer/issues)
-- [Discussions](https://github.com/yourusername/itinerizer/discussions)
+- [Issue Tracker](https://github.com/bobmatnyc/itinerizer/issues)
+- [Discussions](https://github.com/bobmatnyc/itinerizer/discussions)
 - Email: contact@itinerizer.io
 
 ## License
@@ -409,7 +409,7 @@ If you use Itinerizer in your research or project, please cite:
   title = {Itinerizer: A Comprehensive Travel Itinerary Management System},
   author = {Itinerizer Contributors},
   year = {2025},
-  url = {https://github.com/yourusername/itinerizer}
+  url = {https://github.com/bobmatnyc/itinerizer}
 }
 ```
 

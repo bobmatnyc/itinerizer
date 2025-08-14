@@ -80,11 +80,11 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/yourusername/itinerizer"
+Homepage = "https://github.com/bobmatnyc/itinerizer"
 Documentation = "https://itinerizer.readthedocs.io"
-Repository = "https://github.com/yourusername/itinerizer.git"
-"Bug Tracker" = "https://github.com/yourusername/itinerizer/issues"
-Changelog = "https://github.com/yourusername/itinerizer/blob/main/CHANGELOG.md"
+Repository = "https://github.com/bobmatnyc/itinerizer.git"
+"Bug Tracker" = "https://github.com/bobmatnyc/itinerizer/issues"
+Changelog = "https://github.com/bobmatnyc/itinerizer/blob/main/CHANGELOG.md"
 
 [project.scripts]
 itinerizer = "itinerizer.cli:main"

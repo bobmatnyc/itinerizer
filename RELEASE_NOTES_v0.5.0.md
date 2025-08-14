@@ -99,8 +99,8 @@ Existing data files are compatible, but code changes are required due to the new
 ## 🔗 **Links**
 - **PyPI Package**: https://pypi.org/project/itinerizer/0.5.0/
 - **Documentation**: https://itinerizer.readthedocs.io
-- **GitHub Repository**: https://github.com/yourusername/itinerizer
-- **Bug Reports**: https://github.com/yourusername/itinerizer/issues
+- **GitHub Repository**: https://github.com/bobmatnyc/itinerizer
+- **Bug Reports**: https://github.com/bobmatnyc/itinerizer/issues
 
 ## 🎯 **Coming Next (v0.6.0)**
 - GraphQL API support
@@ -114,6 +114,6 @@ Special thanks to all contributors who made this release possible!
 
 ---
 
-**Full Changelog**: https://github.com/yourusername/itinerizer/blob/main/CHANGELOG.md
+**Full Changelog**: https://github.com/bobmatnyc/itinerizer/blob/main/CHANGELOG.md
 
 For detailed upgrade instructions and API documentation, visit our documentation site.
